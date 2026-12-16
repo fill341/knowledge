@@ -20,6 +20,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"kn.local/contextengine"
 	"kn.local/kclient"
 	"kn.local/mcp/internal/tools"
 )
@@ -28,10 +29,23 @@ const version = "0.1.0"
 
 func main() {
 	httpAddr := flag.String("http", "", "serve streamable HTTP on this address instead of stdio")
+	session := flag.String("local-context-session", "", "operator-selected session for local stdio only")
+	codexProfile := flag.String("codex-context-profile", "", "serve only Codex local context using this profile")
+	codexWorktree := flag.String("codex-worktree", "", "authorized Git worktree for the Codex context server")
 	flag.Parse()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	if *codexProfile != "" || *codexWorktree != "" {
+		if *httpAddr != "" || *session != "" || *codexProfile == "" || *codexWorktree == "" {
+			log.Fatal("Codex context requires profile and worktree in standalone stdio mode")
+		}
+		if err := serveCodexContext(ctx, *codexProfile, *codexWorktree); err != nil && ctx.Err() == nil {
+			log.Fatal(err)
+		}
+		return
+	}
 
 	cfg := tools.Config{
 		Agent:        envOr("KN_AGENT", "mcp-client"),
@@ -42,6 +56,9 @@ func main() {
 	apiURL := envOr("KN_API_URL", kclient.DefaultURL)
 
 	if *httpAddr != "" {
+		if *session != "" {
+			log.Fatal("local context requires stdio")
+		}
 		if err := serveHTTP(ctx, *httpAddr, apiURL, cfg); err != nil {
 			log.Fatal(err)
 		}
@@ -57,9 +74,36 @@ func main() {
 	client.UserAgent = "kn-mcp/" + version + " (" + cfg.Agent + ")"
 	client.Lang = kclient.EnvLang()
 	srv := newServer(cfg, client)
+	if *session != "" {
+		store, err := contextengine.Open(ctx, envOr("KN_PRINCIPAL", "me"), kclient.WorktreeRoot(cfg.WorkDir))
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := store.CheckSession(ctx, *session); err != nil {
+			store.Close()
+			log.Fatal(err)
+		}
+		defer store.Close()
+		tools.RegisterLocalContext(srv, store, *session)
+	}
 	if err := srv.Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
 		log.Fatal(err)
 	}
+}
+
+func serveCodexContext(ctx context.Context, profile, worktree string) error {
+	if kclient.WorktreeRoot("") != worktree {
+		return fmt.Errorf("Codex context server must start in its configured worktree")
+	}
+	store, err := contextengine.Open(ctx, profile, worktree)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+
+	srv := mcp.NewServer(&mcp.Implementation{Name: "knowledge_context", Version: version}, nil)
+	tools.RegisterLocalContext(srv, store, "")
+	return srv.Run(ctx, &mcp.StdioTransport{})
 }
 
 func newServer(cfg tools.Config, client *kclient.Client) *mcp.Server {

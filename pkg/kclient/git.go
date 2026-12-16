@@ -16,18 +16,26 @@ func GitRemote(dir string) string {
 // then file://<repository root> for repositories without a remote. Empty outside a git repository, so a plain
 // folder (for example $HOME, where some clients start MCP servers) never matches a project.
 func RepoIDs(dir string) []string {
-	root := git(dir, "rev-parse", "--show-toplevel")
+	root := WorktreeRoot(dir)
 	if root == "" {
 		return nil
-	}
-	if r, err := filepath.EvalSymlinks(root); err == nil {
-		root = r
 	}
 	var ids []string
 	if r := GitRemote(dir); r != "" {
 		ids = append(ids, r)
 	}
 	return append(ids, (&url.URL{Scheme: "file", Path: root}).String())
+}
+
+// WorktreeRoot returns the canonical Git worktree root, or an empty string outside a worktree.
+func WorktreeRoot(dir string) string {
+	root := git(dir, "rev-parse", "--show-toplevel")
+	if root != "" {
+		if resolved, err := filepath.EvalSymlinks(root); err == nil {
+			return resolved
+		}
+	}
+	return root
 }
 
 func git(dir string, args ...string) string {

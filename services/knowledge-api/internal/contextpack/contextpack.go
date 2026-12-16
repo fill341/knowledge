@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf8"
+
+	"kn.local/contextpolicy"
 )
 
-const charsPerToken = 3.5
+const charsPerToken = contextpolicy.CharsPerToken
 
 // excerptChars is how much of the body is used when an entry has no summary.
 const excerptChars = 300
@@ -67,10 +69,10 @@ type Result struct {
 }
 
 // Chars converts a token budget to characters with the same estimate.
-func Chars(tokens int) int { return int(float64(tokens) * charsPerToken) }
+func Chars(tokens int) int { return contextpolicy.Chars(tokens) }
 
 func Estimate(s string) int {
-	return int(float64(utf8.RuneCountInString(s))/charsPerToken + 0.999)
+	return contextpolicy.Estimate(s)
 }
 
 // Pack fills sections in order within the budget minus the index reserve. Each item first tries its full form

@@ -33,6 +33,17 @@ Knowledge:
   promote <id> --to SPACE [--project SPACE/SLUG]
   link <from-id> <rel> <to-id>
 
+Local context:
+  local-context start
+  local-context index [--label TEXT] [--event-key ID] < output.txt
+  local-context recall [--max-tokens N] <query>
+  local-context read [--offset N] [--max-tokens N] <source-id>
+  local-context resume [--max-tokens N]
+  local-context stats
+  local-context purge
+  local-context codex-setup [--bin-dir DIR]
+  Use --session ID after the action, or set KN_CONTEXT_SESSION.
+
 Projects:
   projects [--space S]
   project create <space>/<slug> [--name N] [--description D] [--repo URL]... [--repo-from-cwd]
@@ -102,6 +113,10 @@ func run(args []string) error {
 	if cmd == "help" || cmd == "-h" || cmd == "--help" {
 		fmt.Print(usage)
 		return nil
+	}
+
+	if cmd == "local-context" {
+		return localContext(context.Background(), *as, rest, os.Stdin, os.Stdout)
 	}
 
 	a := &app{as: *as, out: os.Stdout, client: kclient.New(*url, "")}

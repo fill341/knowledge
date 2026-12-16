@@ -1,6 +1,7 @@
 # Build context: repository root (see deploy/docker-compose.yml).
 FROM golang:1.27-alpine AS build
 WORKDIR /src/services/knowledge-api
+COPY pkg/contextpolicy/ /src/pkg/contextpolicy/
 COPY services/knowledge-api/go.mod services/knowledge-api/go.sum ./
 RUN go mod download
 COPY services/knowledge-api/ ./

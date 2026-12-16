@@ -37,6 +37,7 @@ writes through MCP.
 
 - **Context at the start of every task** — rules, pinned entries, unfinished work, knowledge relevant to the task,
   packed into a token budget. In Claude Code it arrives automatically via a session-start hook.
+- **Local session memory for Codex** — capture Bash results in SQLite, search them, and recover source references after compaction. Works in Codex CLI and with the local Codex provider in BB. [Setup](adapters/codex/README.md#4-локальная-память-сессии).
 - **Typed knowledge** — decisions (with alternatives), rules, facts, lessons, snippets, notes, session logs.
 - **Moderation** — agents' decisions, rules and facts wait for your approval; everything else is live at once.
 - **History, never deletion** — every edit is a version with diff and revert; outdated knowledge is deprecated or
@@ -153,6 +154,7 @@ and they import it into their own kn. See [SECURITY.md](SECURITY.md).
 
 ## Documentation
 
+- [Local session context](docs/local-context.md)
 - [Playbook](docs/playbook.md) — how to use kn, entities, moderation, the Galaxy · [на русском](docs/playbook.ru.md)
 - Design docs (in Russian): [architecture](docs/architecture.md), [data model](docs/data-model.md),
   [API](docs/api.md) ([OpenAPI](api/openapi.yaml)), [agent integration](docs/agent-integration.md),
