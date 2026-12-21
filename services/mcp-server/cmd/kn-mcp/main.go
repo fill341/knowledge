@@ -31,17 +31,18 @@ func main() {
 	httpAddr := flag.String("http", "", "serve streamable HTTP on this address instead of stdio")
 	session := flag.String("local-context-session", "", "operator-selected session for local stdio only")
 	codexProfile := flag.String("codex-context-profile", "", "serve only Codex local context using this profile")
+	workspace := flag.Bool("codex-workspace", false, "use the exact non-Git directory for Codex context")
 	codexWorktree := flag.String("codex-worktree", "", "authorized Git worktree for the Codex context server")
 	flag.Parse()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if *codexProfile != "" || *codexWorktree != "" {
+	if *workspace || *codexProfile != "" || *codexWorktree != "" {
 		if *httpAddr != "" || *session != "" || *codexProfile == "" || *codexWorktree == "" {
 			log.Fatal("Codex context requires profile and worktree in standalone stdio mode")
 		}
-		if err := serveCodexContext(ctx, *codexProfile, *codexWorktree); err != nil && ctx.Err() == nil {
+		if err := serveCodexContext(ctx, *codexProfile, *codexWorktree, *workspace); err != nil && ctx.Err() == nil {
 			log.Fatal(err)
 		}
 		return
@@ -91,9 +92,9 @@ func main() {
 	}
 }
 
-func serveCodexContext(ctx context.Context, profile, worktree string) error {
-	if kclient.WorktreeRoot("") != worktree {
-		return fmt.Errorf("Codex context server must start in its configured worktree")
+func serveCodexContext(ctx context.Context, profile, worktree string, workspace bool) error {
+	if kclient.ContextRoot("", workspace) != worktree {
+		return fmt.Errorf("Codex context server must start in its configured directory")
 	}
 	store, err := contextengine.Open(ctx, profile, worktree)
 	if err != nil {

@@ -30,7 +30,8 @@ type codexEvent struct {
 
 func codexHook(ctx context.Context, profile string, args []string, in io.Reader, out io.Writer) error {
 	flags := flag.NewFlagSet("local-context codex-hook", flag.ContinueOnError)
-	root := flags.String("worktree", "", "authorized Git worktree")
+	root := flags.String("worktree", "", "authorized context root")
+	workspace := flags.Bool("workspace", false, "use the exact non-Git directory")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -47,7 +48,7 @@ func codexHook(ctx context.Context, profile string, args []string, in io.Reader,
 	if json.Unmarshal(raw, &event) != nil || event.Session == "" || !filepath.IsAbs(event.CWD) {
 		return nil
 	}
-	if kclient.WorktreeRoot(event.CWD) != *root || kclient.WorktreeRoot("") != *root {
+	if kclient.ContextRoot(event.CWD, *workspace) != *root || kclient.ContextRoot("", *workspace) != *root {
 		return nil
 	}
 	if event.Name != "SessionStart" && (event.Name != "PostToolUse" || event.Tool != "Bash" || event.ToolUseID == "") {
@@ -99,6 +100,7 @@ const codexConfigFooter = "# END Knowledge local context\n"
 
 func codexSetup(profile string, args []string, out io.Writer) error {
 	flags := flag.NewFlagSet("local-context codex-setup", flag.ContinueOnError)
+	workspace := flags.Bool("workspace", false, "use the exact non-Git directory")
 	binDir := flags.String("bin-dir", "", "directory containing kn and kn-mcp")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -106,9 +108,12 @@ func codexSetup(profile string, args []string, out io.Writer) error {
 	if flags.NArg() != 0 {
 		return errors.New("unexpected codex-setup arguments")
 	}
-	root := kclient.WorktreeRoot("")
+	root := kclient.ContextRoot("", *workspace)
 	if root == "" {
-		return errors.New("codex-setup requires a Git worktree")
+		if *workspace {
+			return errors.New("--workspace requires a directory outside Git")
+		}
+		return errors.New("codex-setup requires a Git worktree or explicit --workspace")
 	}
 	if *binDir == "" {
 		path, err := os.Executable()
@@ -137,9 +142,14 @@ func codexSetup(profile string, args []string, out io.Writer) error {
 		return err
 	}
 	hookCommand := shellQuote(kn) + " --as " + shellQuote(profile) + " local-context codex-hook --worktree " + shellQuote(root)
+	extraArgs := ""
+	if *workspace {
+		hookCommand += " --workspace"
+		extraArgs = `, "--codex-workspace"`
+	}
 	block := fmt.Sprintf(`%s[mcp_servers.knowledge_context]
 command = %s
-args = ["--codex-context-profile", %s, "--codex-worktree", %s]
+args = ["--codex-context-profile", %s, "--codex-worktree", %s%s]
 
 [[hooks.SessionStart]]
 matcher = "startup|resume|clear|compact|fork"
@@ -156,7 +166,7 @@ matcher = "^Bash$"
 type = "command"
 command = %s
 timeout = 5
-%s`, codexConfigHeader, tomlString(mcp), tomlString(profile), tomlString(root), tomlString(hookCommand), tomlString(hookCommand), codexConfigFooter)
+%s`, codexConfigHeader, tomlString(mcp), tomlString(profile), tomlString(root), extraArgs, tomlString(hookCommand), tomlString(hookCommand), codexConfigFooter)
 
 	updated, err := updateCodexConfig(string(raw), block)
 	if err != nil {

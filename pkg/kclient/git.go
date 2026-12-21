@@ -47,3 +47,20 @@ func git(dir string, args ...string) string {
 	}
 	return strings.TrimSpace(string(out))
 }
+
+// ContextRoot keeps Git discovery as the default. Explicit workspace mode
+// identifies only the exact directory, never its parents or nested repositories.
+func ContextRoot(dir string, workspace bool) string {
+	if !workspace {
+		return WorktreeRoot(dir)
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return ""
+	}
+	root, err := filepath.EvalSymlinks(abs)
+	if err != nil || WorktreeRoot(root) != "" {
+		return ""
+	}
+	return root
+}

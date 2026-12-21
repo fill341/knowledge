@@ -41,7 +41,7 @@ Local context:
   local-context resume [--max-tokens N]
   local-context stats
   local-context purge
-  local-context codex-setup [--bin-dir DIR]
+  local-context codex-setup [--bin-dir DIR] [--workspace]
   Use --session ID after the action, or set KN_CONTEXT_SESSION.
 
 Projects:
