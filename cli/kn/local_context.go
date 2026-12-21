@@ -27,6 +27,7 @@ func localContext(ctx context.Context, profile string, args []string, in io.Read
 		return codexHook(ctx, profile, args[1:], in, out)
 	}
 	flags := flag.NewFlagSet("local-context "+action, flag.ContinueOnError)
+	workspace := flags.Bool("workspace", false, "use the exact non-Git directory")
 	session := flags.String("session", os.Getenv("KN_CONTEXT_SESSION"), "local session ID")
 	var label, eventKey string
 	var tokens, offset int
@@ -69,7 +70,11 @@ func localContext(ctx context.Context, profile string, args []string, in io.Read
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	store, err := contextengine.Open(ctx, profile, kclient.WorktreeRoot(""))
+	root := kclient.ContextRoot("", *workspace)
+	if *workspace && root == "" {
+		return errors.New("--workspace requires a directory outside Git")
+	}
+	store, err := contextengine.Open(ctx, profile, root)
 	if err != nil {
 		return err
 	}
